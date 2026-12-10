@@ -675,7 +675,7 @@
     <div class="hero-text-wrapper">
       <div class="eyebrow">ATEKY INTERNET · TREINAMENTO TÉCNICO N1</div>
       <h1 id="page-title" class="text-track text-3d-matte">Download &amp; Upload</h1>
-      <p class="text-days text-silver-matte">Entenda de forma clara a diferença entre receber e enviar dados na internet.</p>
+      <p class="text-days text-silver-matte">Receber e enviar dados na internet.</p>
       <div class="hero-scroll-cue">
         <span class="scroll-pill">Role para explorar ↓</span>
         <button class="skip-hero-btn" id="skip-hero-btn" type="button">Ir direto ao conteúdo</button>
@@ -1195,11 +1195,6 @@
       window.addEventListener("scroll", updateTopbar, { passive: true });
       updateTopbar();
 
-      const skipBtn = document.getElementById("skip-hero-btn");
-      if (skipBtn && curso) {
-        skipBtn.addEventListener("click", () => curso.scrollIntoView({ behavior: "smooth", block: "start" }));
-      }
-
       const navLinks = document.querySelectorAll(".ud-nav-pill");
       const sections = document.querySelectorAll(".ud-section[id]");
       function updateNav() {
@@ -1226,28 +1221,124 @@
 
     function initCinematicHero() {
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const counterEl = document.querySelector(".counter-val");
-      const progressRing = document.querySelector(".progress-ring");
-      if (reducedMotion || !window.gsap || !window.ScrollTrigger) {
+      const heroEl = document.getElementById("hero");
+      const mainCard = document.getElementById("cinematic-card");
+      const mockup = document.getElementById("iphone-mockup");
+      const skipBtn = document.getElementById("skip-hero-btn");
+      const topbar = document.getElementById("topbar");
+
+      if (skipBtn && heroEl) {
+        skipBtn.addEventListener("click", () => {
+          if (window.ScrollTrigger) {
+            window.ScrollTrigger.getAll().forEach((st) => {
+              if (st.trigger === heroEl) st.kill(true);
+            });
+          }
+          heroEl.style.display = "none";
+          window.scrollTo({ top: 0, behavior: "instant" });
+          topbar?.classList.add("is-visible");
+          if (window.ScrollTrigger) window.ScrollTrigger.refresh();
+        });
+      }
+
+      if (!heroEl || !mainCard || !mockup || reducedMotion) {
+        const counterEl = document.querySelector(".counter-val");
+        const progressRing = document.querySelector(".progress-ring");
         if (counterEl) counterEl.textContent = "11";
         if (progressRing) progressRing.style.strokeDashoffset = "0";
         return;
       }
-      window.gsap.registerPlugin(window.ScrollTrigger);
-      const tl = window.gsap.timeline({
-        scrollTrigger: {
-          trigger: "#hero",
-          start: "top top",
-          end: "+=110%",
-          scrub: 0.9,
-          pin: true,
-          anticipatePin: 1
-        }
+
+      let rafId = 0;
+      window.addEventListener("mousemove", (e) => {
+        if (window.scrollY > window.innerHeight * 6) return;
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          const rect = mainCard.getBoundingClientRect();
+          mainCard.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
+          mainCard.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
+          const xVal = (e.clientX / window.innerWidth - 0.5) * 2;
+          const yVal = (e.clientY / window.innerHeight - 0.5) * 2;
+          if (window.gsap) {
+            window.gsap.to(mockup, {
+              rotationY: xVal * 12,
+              rotationX: -yVal * 12,
+              ease: "power3.out",
+              duration: 1.1
+            });
+          }
+        });
       });
-      tl.to(".hero-text-wrapper", { opacity: 0, y: -40, scale: 0.96, duration: 0.6 }, 0)
-        .fromTo(".main-card-layer", { opacity: 0.25, scale: 0.9, y: 40 }, { opacity: 1, scale: 1, y: 0, duration: 1 }, 0.1)
-        .to(".progress-ring", { strokeDashoffset: 0, duration: 1.4, ease: "power2.out" }, 0.2)
-        .to(".counter-val", { innerHTML: 11, snap: { innerHTML: 1 }, duration: 1.4, ease: "expo.out" }, 0.2);
+
+      if (window.gsap && window.ScrollTrigger) {
+        const isMobile = window.innerWidth < 768;
+        const gsap = window.gsap;
+
+        if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+        window.scrollTo(0, 0);
+
+        gsap.set(".hero-text-wrapper", { opacity: 1, autoAlpha: 1, scale: 1, filter: "blur(0px)" });
+        gsap.set(".text-track", { autoAlpha: 1, y: 0, scale: 1, filter: "blur(0px)" });
+        gsap.set(".text-days", { autoAlpha: 1, clipPath: "inset(0 0% 0 0)" });
+        gsap.set(".main-card", { y: window.innerHeight + 200, autoAlpha: 1 });
+        gsap.set([".card-left-text", ".card-right-text", ".mockup-scroll-wrapper", ".floating-badge", ".phone-widget"], { autoAlpha: 0 });
+
+        gsap.from(".text-track", { duration: 0.9, y: 26, ease: "expo.out" });
+        gsap.fromTo(".text-days",
+          { clipPath: "inset(0 100% 0 0)" },
+          { clipPath: "inset(0 0% 0 0)", duration: 0.95, delay: 0.15, ease: "power3.out" }
+        );
+
+        const scrollTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: heroEl,
+            start: "top top",
+            end: "+=2800",
+            pin: true,
+            scrub: 1,
+            anticipatePin: 1,
+            onLeave: (self) => {
+              self.kill(true);
+              heroEl.style.display = "none";
+              window.scrollTo({ top: 0, behavior: "instant" });
+              topbar?.classList.add("is-visible");
+              window.ScrollTrigger.refresh();
+            }
+          }
+        });
+
+        scrollTl
+          .fromTo(".hero-text-wrapper",
+            { scale: 1, filter: "blur(0px)", opacity: 1 },
+            { scale: 1.12, filter: "blur(18px)", opacity: 0.08, ease: "power2.inOut", duration: 1.6 },
+            0
+          )
+          .to(".main-card", { y: 0, ease: "power3.inOut", duration: 1.6 }, 0)
+          .to(".main-card", { width: "100%", height: "100%", borderRadius: "0px", ease: "power3.inOut", duration: 1.2 })
+          .fromTo(".mockup-scroll-wrapper",
+            { y: 240, z: -400, rotationX: 45, rotationY: -25, autoAlpha: 0, scale: 0.65 },
+            { y: 0, z: 0, rotationX: 0, rotationY: 0, autoAlpha: 1, scale: 1, ease: "expo.out", duration: 2.0 }, "-=0.7"
+          )
+          .fromTo(".phone-widget", { y: 36, autoAlpha: 0, scale: 0.95 }, { y: 0, autoAlpha: 1, scale: 1, stagger: 0.14, ease: "back.out(1.2)", duration: 1.3 }, "-=1.2")
+          .to(".progress-ring", { strokeDashoffset: 40, duration: 1.6, ease: "power3.inOut" }, "-=1.0")
+          .to(".counter-val", { innerHTML: 11, snap: { innerHTML: 1 }, duration: 1.6, ease: "expo.out" }, "-=1.6")
+          .fromTo(".floating-badge", { y: 90, autoAlpha: 0, scale: 0.75, rotationZ: -8 }, { y: 0, autoAlpha: 1, scale: 1, rotationZ: 0, ease: "back.out(1.5)", duration: 1.3, stagger: 0.2 }, "-=1.6")
+          .fromTo(".card-left-text", { x: -45, autoAlpha: 0 }, { x: 0, autoAlpha: 1, ease: "power4.out", duration: 1.3 }, "-=1.3")
+          .fromTo(".card-right-text", { x: 45, autoAlpha: 0, scale: 0.82 }, { x: 0, autoAlpha: 1, scale: 1, ease: "expo.out", duration: 1.3 }, "<")
+          .to({}, { duration: 1.4 })
+          .set(".hero-text-wrapper", { autoAlpha: 0 })
+          .to([".mockup-scroll-wrapper", ".floating-badge", ".card-left-text", ".card-right-text"], {
+            scale: 0.9, y: -35, z: -180, autoAlpha: 0, ease: "power3.in", duration: 1.0, stagger: 0.05
+          })
+          .to(".main-card", {
+            width: isMobile ? "92vw" : "85vw",
+            height: isMobile ? "92vh" : "85vh",
+            borderRadius: isMobile ? "32px" : "40px",
+            ease: "expo.inOut",
+            duration: 1.2
+          })
+          .to(".main-card", { y: -window.innerHeight - 300, ease: "power3.in", duration: 1.1 });
+      }
     }
 
     function initCinematicEffects() {
